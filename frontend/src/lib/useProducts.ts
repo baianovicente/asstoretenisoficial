@@ -7,9 +7,8 @@ import { Product } from "@/types";
 const API = `${API_URL}/api`;
 
 function formatProduct(p: any): Product {
-  // Pega a imagem da PRIMEIRA variação cadastrada
-  const mainImage = p.variants && p.variants.length > 0 && p.variants[0].image_url 
-    ? p.variants[0].image_url 
+  const mainImage = p.variants && p.variants.length > 0 && p.variants[0].image_url
+    ? p.variants[0].image_url
     : "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500";
 
   return {
@@ -17,15 +16,16 @@ function formatProduct(p: any): Product {
     name: p.name,
     brand: p.brand,
     category: p.category,
+    gender: p.gender || "Unissex",
     price: Number(p.price),
     promoPrice: p.promo_price ? Number(p.promo_price) : undefined,
     stock: p.stock,
     sizes: p.variants?.[0]?.sizes || [],
-    images: [mainImage], // A imagem principal vai ser a da primeira cor
+    images: [mainImage],
     isNew: p.is_new,
     isLastUnits: p.is_last_units,
     style: p.category,
-  };
+  } as Product;
 }
 
 export function useProducts() {

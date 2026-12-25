@@ -1,12 +1,18 @@
 'use client';
 
 import { API_URL } from "../../lib/api";
-import { useState, useEffect, useMemo } from "react";
-import { Package, ShoppingCart, DollarSign, Plus, LogOut, Lock, X, Trash2, Settings, Upload, Tag, Users, Copy, TrendingUp, Edit, ImageIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Package, ShoppingCart, DollarSign, Plus, LogOut, Lock, X, Trash2, Tag, Upload, Edit, ImageIcon } from "lucide-react";
 import { formatBRL } from "@/lib/format";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import CurrencyInput from "@/components/CurrencyInput";
 
 const API = `${API_URL}/api`;
+
+const CATEGORIES = ["Lancamentos", "Corrida", "Casual", "Basquete", "Skate"];
+const GENDERS = ["Masculino", "Feminino", "Unissex"];
+const SIZES = [34,35,36,37,38,39,40,41,42,43,44,45];
+
+type Variant = { color_name: string; images: string[]; sizes: number[]; stock: number };
 
 export default function AdminPage() {
   const [logged, setLogged] = useState(false);
@@ -16,23 +22,24 @@ export default function AdminPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [coupons, setCoupons] = useState<any[]>([]);
-  const [settings, setSettings] = useState({ mpAccessToken: "", pixKey: "" });
-  const [banner, setBanner] = useState<{ title: string; subtitle: string; image_url: string; background_image?: string; opacity?: number }>({ title: "", subtitle: "", image_url: "", background_image: "", opacity: 100 });
+  const [banner, setBanner] = useState<any>({ title: "", subtitle: "", image_url: "", background_image: "", opacity: 100 });
   const [savingBanner, setSavingBanner] = useState(false);
   const [bannerMsg, setBannerMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Modais
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
-  
-  // Produto state
+
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [newProduct, setNewProduct] = useState({ name: "", price: "", promoPrice: "", category: "lancamentos", brand: "Asstore", description: "" });
-  const [variants, setVariants] = useState([{ color_name: "Preto", image_url: "", sizes: [38, 39, 40, 41, 42], stock: 10 }]);
-  
-  // Cupom state
+  const [newProduct, setNewProduct] = useState({
+    name: "", priceCents: 0, promoPriceCents: 0,
+    category: "Lancamentos", gender: "Unissex", brand: "Asstore", description: ""
+  });
+  const [variants, setVariants] = useState<Variant[]>([
+    { color_name: "Preto", images: [], sizes: [38,39,40,41,42], stock: 10 }
+  ]);
+
   const [newCoupon, setNewCoupon] = useState({ code: "", type: "percent", value: "" });
   const [couponMsg, setCouponMsg] = useState("");
 
@@ -40,24 +47,16 @@ export default function AdminPage() {
     const savedToken = localStorage.getItem("as_admin_token");
     if (savedToken) {
       setLogged(true);
-      fetchData();
-      fetchSettings();
-      fetchBanner();
+      fetchData(); fetchBanner();
     }
   }, []);
 
   const toArray = (v: any): any[] =>
-  Array.isArray(v)
-    ? v
-    : Array.isArray(v?.orders)
-    ? v.orders
-    : Array.isArray(v?.products)
-    ? v.products
-    : Array.isArray(v?.coupons)
-    ? v.coupons
-    : Array.isArray(v?.data)
-    ? v.data
-    : [];
+    Array.isArray(v) ? v :
+    Array.isArray(v?.orders) ? v.orders :
+    Array.isArray(v?.products) ? v.products :
+    Array.isArray(v?.coupons) ? v.coupons :
+    Array.isArray(v?.data) ? v.data : [];
 
   const fetchData = async () => {
     try {
@@ -68,9 +67,6 @@ export default function AdminPage() {
     } catch (err) { console.error(err); }
   };
 
-  const fetchSettings = async () => {
-    try { const r = await fetch(API + "/settings"); setSettings(await r.json()); } catch (err) {}
-  };
   const fetchBanner = async () => {
     try { const r = await fetch(API + "/banners"); setBanner(await r.json()); } catch (err) {}
   };
@@ -83,47 +79,72 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(data.error || "Credenciais inválidas");
       localStorage.setItem("as_admin_token", data.token);
       setLogged(true);
-      fetchData(); fetchSettings(); fetchBanner();
+      fetchData(); fetchBanner();
     } catch (err: any) { setErrorMsg(err.message); }
     finally { setLoading(false); }
   };
 
   const logout = () => { localStorage.removeItem("as_admin_token"); setLogged(false); };
 
-  // --- PRODUTOS ---
   const openNewProduct = () => {
     setEditingId(null);
-    setNewProduct({ name: "", price: "", promoPrice: "", category: "lancamentos", brand: "Asstore", description: "" });
-    setVariants([{ color_name: "Preto", image_url: "", sizes: [38, 39, 40, 41, 42], stock: 10 }]);
+    setNewProduct({ name: "", priceCents: 0, promoPriceCents: 0, category: "Lancamentos", gender: "Unissex", brand: "Asstore", description: "" });
+    setVariants([{ color_name: "Preto", images: [], sizes: [38,39,40,41,42], stock: 10 }]);
     setIsProductModalOpen(true);
   };
 
   const openEditProduct = (p: any) => {
     setEditingId(p.id);
-    setNewProduct({ name: p.name, price: String(p.price), promoPrice: p.promo_price ? String(p.promo_price) : "", category: p.category, brand: p.brand, description: p.description || "" });
-    setVariants(p.variants.map((v: any) => ({
-      color_name: v.color_name, image_url: v.image_url, sizes: v.sizes || [], stock: v.stock || 0
+    setNewProduct({
+      name: p.name,
+      priceCents: Math.round(Number(p.price) * 100),
+      promoPriceCents: p.promo_price ? Math.round(Number(p.promo_price) * 100) : 0,
+      category: p.category || "Lancamentos",
+      gender: p.gender || "Unissex",
+      brand: p.brand || "Asstore",
+      description: p.description || ""
+    });
+    setVariants((p.variants || []).map((v: any) => ({
+      color_name: v.color_name,
+      images: Array.isArray(v.images) && v.images.length > 0 ? v.images : (v.image_url ? [v.image_url] : []),
+      sizes: v.sizes || [],
+      stock: v.stock || 0
     })));
     setIsProductModalOpen(true);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (variants.some(v => !v.image_url)) return alert("Envie foto para todas as cores.");
+    if (variants.some(v => v.images.length === 0)) return alert("Envie pelo menos uma foto para cada cor.");
+    if (newProduct.priceCents <= 0) return alert("Informe um preço válido.");
     setLoading(true);
     const body = {
-      name: newProduct.name, brand: newProduct.brand, category: newProduct.category,
-      price: Number(newProduct.price), promoPrice: newProduct.promoPrice ? Number(newProduct.promoPrice) : null,
-      description: newProduct.description, isNew: true,
-      variants: variants.map(v => ({ ...v, stock: Number(v.stock) }))
+      name: newProduct.name,
+      brand: newProduct.brand,
+      category: newProduct.category,
+      gender: newProduct.gender,
+      price: newProduct.priceCents / 100,
+      promoPrice: newProduct.promoPriceCents > 0 ? newProduct.promoPriceCents / 100 : null,
+      description: newProduct.description,
+      isNew: true,
+      variants: variants.map(v => ({
+        color_name: v.color_name,
+        images: v.images,
+        image_url: v.images[0] || "",
+        sizes: v.sizes,
+        stock: Number(v.stock)
+      }))
     };
     try {
       const url = editingId ? API + "/products/" + editingId : API + "/products";
       const method = editingId ? "PUT" : "POST";
       const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      if (!res.ok) throw new Error("Erro ao salvar");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Erro ao salvar");
+      }
       fetchData(); setIsProductModalOpen(false);
-    } catch (err) { alert("Erro ao salvar produto."); } finally { setLoading(false); }
+    } catch (err: any) { alert("Erro ao salvar produto: " + err.message); } finally { setLoading(false); }
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -132,7 +153,6 @@ export default function AdminPage() {
     fetchData();
   };
 
-  // --- CUPONS ---
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault(); setCouponMsg("");
     try {
@@ -148,15 +168,27 @@ export default function AdminPage() {
     fetchData();
   };
 
-  // --- UPLOAD DE FOTO (Base64) ---
-  const handleUpload = (file: File, index: number) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const newV = [...variants];
-      newV[index].image_url = reader.result as string;
-      setVariants(newV);
-    };
-    reader.readAsDataURL(file);
+  const handleUploadMany = (files: FileList, index: number) => {
+    const arr = Array.from(files);
+    arr.forEach((file) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setVariants((prev) => {
+          const n = [...prev];
+          n[index].images = [...(n[index].images || []), reader.result as string];
+          return n;
+        });
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const removeImage = (variantIndex: number, imgIndex: number) => {
+    setVariants((prev) => {
+      const n = [...prev];
+      n[variantIndex].images = n[variantIndex].images.filter((_, j) => j !== imgIndex);
+      return n;
+    });
   };
 
   if (!logged) {
@@ -175,7 +207,7 @@ export default function AdminPage() {
 
   return (
     <main className="min-h-screen bg-as-black text-white flex">
-      <aside className="w-64 bg-as-gray p-4 flex flex-col hidden md:flex">
+      <aside className="w-64 bg-as-gray p-4 flex-col hidden md:flex">
         <h1 className="text-xl font-black text-as-green mb-8">Asstore Admin</h1>
         <nav className="flex-1 space-y-2">
           <button onClick={() => setTab("dashboard")} className={`w-full flex items-center gap-3 p-3 rounded-lg transition ${tab === "dashboard" ? "bg-as-green text-black font-bold" : "hover:bg-black/20"}`}><DollarSign size={20} /> Dashboard</button>
@@ -202,158 +234,70 @@ export default function AdminPage() {
           </div>
         )}
 
-    {tab === "banner" && (
-      <div className="bg-as-gray p-6 rounded-xl max-w-2xl space-y-4">
-    <h3 className="text-lg font-bold">Configuração do Banner</h3>
-    <div className="space-y-1">
-      <label className="block text-xs text-gray-300 font-semibold">Título do Banner</label>
-      <input
-        type="text"
-        placeholder="Ex.: Os tênis mais desejados do Brasil"
-        className="input w-full"
-        value={banner?.title || ""}
-        onChange={(e) => setBanner((prev: any) => ({ ...prev, title: e.target.value }))}
-      />
-    </div>
-    <div className="space-y-1">
-      <label className="block text-xs text-gray-300 font-semibold">Subtítulo do Banner</label>
-      <input
-        type="text"
-        placeholder="Ex.: Autenticidade garantida, entrega expressa e 5% OFF no PIX."
-        className="input w-full"
-        value={banner?.subtitle || ""}
-        onChange={(e) => setBanner((prev: any) => ({ ...prev, subtitle: e.target.value }))}
-      />
-    </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => document.getElementById("singleBannerInput")?.click()}
-            className="px-4 py-2 rounded-lg bg-as-green text-black text-sm font-semibold hover:opacity-90"
-          >
-            Fazer upload da imagem
-          </button>
-          <span className="text-xs text-gray-400">Preserva informações e botões da frente</span>
-        </div>
-        <input
-          type="file"
-          id="singleBannerInput"
-          accept="image/*"
-          className="hidden"
-          onChange={async (e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            setBannerMsg("Enviando imagem do banner...");
-            try {
-              const buffer = await file.arrayBuffer();
-              const res = await fetch(API + "/banners/upload", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/octet-stream",
-                  "x-filename": file.name
-                },
-                body: buffer
-              });
-              const data = await res.json();
-              if (!res.ok || !data?.url) throw new Error(data?.error || "Falha no upload");
-              setBanner((prev: any) => ({ ...prev, image_url: data.url, background_image: data.url }));
-              try { window.localStorage.removeItem("asstore_hero_banner_url_v1"); } catch {}
-              setBannerMsg("✅ Imagem enviada (" + data.url + "). Clique em Salvar para publicar.");
-            } catch (err: any) {
-              setBannerMsg("❌ Erro no upload: " + (err?.message || "tente novamente"));
-            }
-          }}
-        />
-        {banner?.image_url && (
-          <div className="my-2 rounded-lg overflow-hidden border border-white/10 bg-[repeating-conic-gradient(#262626_0%_25%,#141414_0%_50%)] bg-[length:16px_16px] p-2 max-w-md"><img src={banner?.image_url || ""} alt="Prévia do Banner" className="max-h-60 rounded-lg object-contain bg-black/30 p-2"  style={{ opacity: (banner?.opacity ?? 100) / 100 }} /></div>
+        {tab === "banner" && (
+          <div className="bg-as-gray p-6 rounded-xl max-w-2xl space-y-4">
+            <h3 className="text-lg font-bold">Configuração do Banner</h3>
+            <div className="space-y-1">
+              <label className="block text-xs text-gray-300 font-semibold">Título do Banner</label>
+              <input type="text" className="input w-full" value={banner?.title || ""} onChange={(e) => setBanner((prev: any) => ({ ...prev, title: e.target.value }))} />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs text-gray-300 font-semibold">Subtítulo do Banner</label>
+              <input type="text" className="input w-full" value={banner?.subtitle || ""} onChange={(e) => setBanner((prev: any) => ({ ...prev, subtitle: e.target.value }))} />
+            </div>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => document.getElementById("singleBannerInput")?.click()} className="px-4 py-2 rounded-lg bg-as-green text-black text-sm font-semibold hover:opacity-90">Fazer upload da imagem</button>
+            </div>
+            <input type="file" id="singleBannerInput" accept="image/*" className="hidden" onChange={async (e) => {
+              const file = e.target.files?.[0]; if (!file) return;
+              setBannerMsg("Enviando imagem do banner...");
+              try {
+                const buffer = await file.arrayBuffer();
+                const res = await fetch(API + "/banners/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "x-filename": file.name }, body: buffer });
+                const data = await res.json();
+                if (!res.ok || !data?.url) throw new Error(data?.error || "Falha no upload");
+                setBanner((prev: any) => ({ ...prev, image_url: data.url, background_image: data.url }));
+                setBannerMsg("✅ Imagem enviada. Clique em Salvar.");
+              } catch (err: any) { setBannerMsg("❌ Erro: " + (err?.message || "tente novamente")); }
+            }} />
+            {banner?.image_url && (
+              <div className="my-2 rounded-lg overflow-hidden border border-white/10 p-2 max-w-md"><img src={banner?.image_url || ""} alt="Prévia" className="max-h-60 rounded-lg object-contain bg-black/30 p-2" style={{ opacity: (banner?.opacity ?? 100) / 100 }} /></div>
+            )}
+            <div className="space-y-2 my-3 max-w-md">
+              <div className="flex items-center justify-between text-xs text-gray-300"><label>Opacidade do banner</label><span className="font-semibold text-white">{banner?.opacity ?? 100}%</span></div>
+              <input type="range" min={0} max={100} value={banner?.opacity ?? 100} onChange={(e) => setBanner((prev: any) => ({ ...prev, opacity: Number(e.target.value) }))} className="w-full accent-as-green cursor-pointer" />
+            </div>
+            <button type="button" disabled={savingBanner} onClick={async () => {
+              setSavingBanner(true); setBannerMsg("");
+              try {
+                const res = await fetch(API + "/banners", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...banner, image_url: banner?.image_url || "", opacity: banner?.opacity ?? 100 }) });
+                if (!res.ok) throw new Error("Falha ao salvar banner");
+                setBannerMsg("✅ Banner salvo com sucesso!");
+              } catch (err: any) { setBannerMsg("❌ Erro: " + (err?.message || "tente novamente")); } finally { setSavingBanner(false); }
+            }} className="btn-primary px-5 py-2.5 text-sm">{savingBanner ? "Salvando..." : "Salvar Banner"}</button>
+            {bannerMsg && <p className="text-sm text-as-gray-light">{bannerMsg}</p>}
+          </div>
         )}
-    <div className="space-y-2 my-3 max-w-md">
-      <div className="flex items-center justify-between text-xs text-gray-300">
-        <label htmlFor="bannerOpacitySlider">Opacidade do banner</label>
-        <span className="font-semibold text-white">{banner?.opacity ?? 100}%</span>
-      </div>
-      <input
-        id="bannerOpacitySlider"
-        type="range"
-        min={0}
-        max={100}
-        value={banner?.opacity ?? 100}
-        onChange={(e) =>
-          setBanner((prev: any) => ({ ...prev, opacity: Number(e.target.value) }))
-        }
-        className="w-full accent-as-green cursor-pointer"
-      />
-      <div className="flex flex-wrap gap-2">
-        {[0, 25, 50, 75, 100].map((val) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() =>
-              setBanner((prev: any) => ({ ...prev, opacity: val }))
-            }
-            className={(banner?.opacity ?? 100) === val ? "px-2.5 py-1 rounded text-xs font-bold bg-as-green text-black" : "px-2.5 py-1 rounded text-xs bg-black/40 border border-white/15 text-gray-300"}
-          >
-            {val}%
-          </button>
-        ))}
-      </div>
-    </div>
-        <button
-          type="button"
-          disabled={savingBanner}
-          onClick={async () => {
-            setSavingBanner(true);
-            setBannerMsg("");
-            try {
-              const res = await fetch(API + "/banners", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ ...banner, image_url: banner?.image_url || "", opacity: banner?.opacity ?? 100 })
-              });
-              if (!res.ok) throw new Error("Falha ao salvar banner");
-              setBannerMsg("✅ Banner salvo com sucesso!");
-            } catch (err: any) {
-              setBannerMsg("❌ Erro ao salvar: " + (err?.message || "tente novamente"));
-            } finally {
-              setSavingBanner(false);
-            }
-          }}
-          className="btn-primary px-5 py-2.5 text-sm"
-        >
-          {savingBanner ? "Salvando..." : "Salvar Banner"}
-        </button>
-        {bannerMsg && <p className="text-sm text-as-gray-light">{bannerMsg}</p>}
-      </div>
-    )}
 
         {tab === "produtos" && (
           <div className="bg-as-gray rounded-xl overflow-hidden">
             <table className="w-full text-left">
               <thead className="bg-black/30 text-as-gray-light text-sm">
-                <tr><th className="p-4">Produto</th><th className="p-4">Preço</th><th className="p-4">Cores</th><th className="p-4 text-right">Ações</th></tr>
+                <tr><th className="p-4">Produto</th><th className="p-4">Preço</th><th className="p-4">Categoria / Gênero</th><th className="p-4">Cores</th><th className="p-4 text-right">Ações</th></tr>
               </thead>
               <tbody>
                 {(Array.isArray(products) ? products : []).map(p => (
                   <tr key={p.id} className="border-t border-white/5">
                     <td className="p-4 flex items-center gap-3">
                       <div className="w-10 h-10 rounded bg-black/50 flex items-center justify-center overflow-hidden">
-                        {p.variants?.[0]?.image_url ? (
-                          <img 
-                            src={
-                              p.variants[0].image_url.startsWith("data:image") 
-                                ? p.variants[0].image_url 
-                                : (p.variants[0].image_url.startsWith("http") ? p.variants[0].image_url : `${p.variants[0].image_url}?w=100`)
-                            } 
-                            className="w-full h-full object-cover" 
-                            onError={(e) => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100"; }}
-                          />
-                        ) : (
-                          <ImageIcon size={20} className="text-gray-500" />
-                        )}
+                        {(p.variants?.[0]?.images?.[0] || p.variants?.[0]?.image_url) ? (
+                          <img src={p.variants[0].images?.[0] || p.variants[0].image_url} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100"; }} />
+                        ) : (<ImageIcon size={20} className="text-gray-500" />)}
                       </div>
                       <span className="font-bold">{p.name}</span>
                     </td>
                     <td className="p-4 text-as-green font-bold">{formatBRL(p.promo_price || p.price)}</td>
+                    <td className="p-4 text-sm text-gray-300">{p.category} / {p.gender || "Unissex"}</td>
                     <td className="p-4">{p.variants?.length || 0} cor(es)</td>
                     <td className="p-4 text-right">
                       <button onClick={() => openEditProduct(p)} className="text-blue-400 p-2 hover:bg-blue-400/10 rounded mr-2"><Edit size={18} /></button>
@@ -395,61 +339,77 @@ export default function AdminPage() {
         )}
       </div>
 
-      {/* MODAL DE PRODUTO (Criar / Editar) */}
       {isProductModalOpen && (
         <div className="fixed inset-0 bg-black/90 flex items-center justify-center p-4 z-50 overflow-y-auto">
-          <div className="bg-as-gray w-full max-w-2xl rounded-2xl p-6 my-8 relative">
+          <div className="bg-as-gray w-full max-w-2xl rounded-2xl p-6 my-8 relative max-h-[90vh] overflow-y-auto">
             <button onClick={() => setIsProductModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white"><X size={24} /></button>
             <h2 className="text-2xl font-bold mb-6">{editingId ? "Editar Produto" : "Novo Produto"}</h2>
-            
+
             <form onSubmit={handleSaveProduct} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <input placeholder="Nome" required className="input" value={newProduct.name} onChange={e => setNewProduct({...newProduct, name: e.target.value})} />
                 <input placeholder="Marca" required className="input" value={newProduct.brand} onChange={e => setNewProduct({...newProduct, brand: e.target.value})} />
               </div>
+
               <div className="grid grid-cols-2 gap-4">
-                <input placeholder="Preço R$" type="number" step="0.01" required className="input" value={newProduct.price} onChange={e => setNewProduct({...newProduct, price: e.target.value})} />
-                <input placeholder="Preço Promo R$" type="number" step="0.01" className="input" value={newProduct.promoPrice} onChange={e => setNewProduct({...newProduct, promoPrice: e.target.value})} />
+                <CurrencyInput value={newProduct.priceCents} onChange={(c) => setNewProduct({...newProduct, priceCents: c})} placeholder="Preço R$" />
+                <CurrencyInput value={newProduct.promoPriceCents} onChange={(c) => setNewProduct({...newProduct, promoPriceCents: c})} placeholder="Preço Promo R$ (opcional)" />
               </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Categoria</label>
+                  <select className="input w-full" value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})}>
+                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-400 mb-1">Gênero</label>
+                  <select className="input w-full" value={newProduct.gender} onChange={e => setNewProduct({...newProduct, gender: e.target.value})}>
+                    {GENDERS.map(g => <option key={g} value={g}>{g}</option>)}
+                  </select>
+                </div>
+              </div>
+
               <textarea placeholder="Descrição detalhada" className="input h-20 resize-none" value={newProduct.description} onChange={e => setNewProduct({...newProduct, description: e.target.value})} />
 
               <div className="border-t border-white/10 pt-4 mt-4">
-                <button type="button" onClick={() => setVariants([...variants, { color_name: "", image_url: "", sizes: [], stock: 10 }])} className="bg-white/10 px-3 py-1 rounded text-sm hover:bg-white/20 mb-4">+ Adicionar Cor</button>
+                <button type="button" onClick={() => setVariants([...variants, { color_name: "", images: [], sizes: [], stock: 10 }])} className="bg-white/10 px-3 py-1 rounded text-sm hover:bg-white/20 mb-4">+ Adicionar Cor</button>
                 {variants.map((v, i) => (
                   <div key={i} className="bg-black/20 p-4 rounded-xl mb-4 relative">
                     {variants.length > 1 && <button type="button" onClick={() => setVariants(variants.filter((_, idx) => idx !== i))} className="absolute top-2 right-2 text-red-400"><X size={16}/></button>}
                     <div className="grid grid-cols-2 gap-4 mb-4">
-                      <input placeholder="Nome da Cor" required className="input" value={v.color_name} onChange={e => { const n = [...variants]; n[i].color_name = e.target.value; setVariants(n); }} />
-                      <input placeholder="Estoque" type="number" required className="input" value={v.stock} onChange={e => { const n = [...variants]; n[i].stock = Number(e.target.value); setVariants(n); }} />
-                    </div>
-                    <div className="flex gap-4">
-                      <div onClick={() => document.getElementById("file_"+i)?.click()} className="w-24 h-24 bg-black/50 border-2 border-dashed border-gray-500 rounded-lg flex items-center justify-center cursor-pointer hover:border-as-green relative overflow-hidden">
-                        <input type="file" id={"file_"+i} className="hidden" accept="image/*" onChange={e => e.target.files?.[0] && handleUpload(e.target.files[0], i)} />
-                        {v.image_url ? (
-                          <img 
-                            src={
-                              v.image_url.startsWith("data:image") 
-                                ? v.image_url 
-                                : (v.image_url.startsWith("http") ? v.image_url : `${v.image_url}?w=100`)
-                            } 
-                            className="w-full h-full object-cover" 
-                            onError={(e) => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=100"; }}
-                          />
-                        ) : (
-                          <Upload size={20} className="text-gray-400" />
-                        )}
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1">Nome da Cor</label>
+                        <input placeholder="Ex: Preto / Branco" required maxLength={40} className="input" value={v.color_name} onChange={e => { const n = [...variants]; n[i].color_name = e.target.value; setVariants(n); }} />
                       </div>
-                      <div className="flex-1">
-                        <p className="text-xs text-gray-400 mb-2">Tamanhos:</p>
-                        <div className="flex flex-wrap gap-1">
-                          {[34,35,36,37,38,39,40,41,42,43,44,45].map(s => (
-                            <button type="button" key={s} onClick={() => {
-                              const n = [...variants]; const sz = n[i].sizes;
-                              n[i].sizes = sz.includes(s) ? sz.filter(x => x !== s) : [...sz, s].sort((a,b)=>a-b);
-                              setVariants(n);
-                            }} className={`w-8 h-8 text-xs font-bold rounded ${v.sizes.includes(s) ? "bg-as-green text-black" : "bg-white/10 text-white"}`}>{s}</button>
-                          ))}
-                        </div>
+                      <div>
+                        <label className="block text-xs text-gray-400 mb-1">Estoque</label>
+                        <input placeholder="10" type="number" min={0} required className="input" value={v.stock} onChange={e => { const n = [...variants]; n[i].stock = Number(e.target.value); setVariants(n); }} />
+                      </div>
+                    </div>
+                    <div className="mb-3">
+                      <label className="block text-xs text-gray-400 mb-1">Fotos da Cor (múltiplas, ilimitadas)</label>
+                      <input type="file" accept="image/*" multiple onChange={e => e.target.files && handleUploadMany(e.target.files, i)} className="input" />
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {(v.images || []).map((img, idx) => (
+                          <div key={idx} className="relative w-16 h-16">
+                            <img src={img} className="w-full h-full object-cover rounded" />
+                            <button type="button" onClick={() => removeImage(i, idx)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-4 h-4 text-xs leading-none">×</button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400 mb-2">Tamanhos:</p>
+                      <div className="flex flex-wrap gap-1">
+                        {SIZES.map(s => (
+                          <button type="button" key={s} onClick={() => {
+                            const n = [...variants]; const sz = n[i].sizes;
+                            n[i].sizes = sz.includes(s) ? sz.filter(x => x !== s) : [...sz, s].sort((a,b)=>a-b);
+                            setVariants(n);
+                          }} className={`w-8 h-8 text-xs font-bold rounded ${v.sizes.includes(s) ? "bg-as-green text-black" : "bg-white/10 text-white"}`}>{s}</button>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -461,7 +421,6 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* MODAL DE CUPOM */}
       {isCouponModalOpen && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
           <div className="bg-as-gray w-full max-w-md rounded-2xl p-6">

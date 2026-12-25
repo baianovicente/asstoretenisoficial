@@ -6,8 +6,9 @@ export interface Product {
   promoPrice?: number;
   images: string[];
   sizes: number[];
-  category: 'masculino' | 'feminino' | 'lancamentos' | 'promocoes';
-  style: 'corrida' | 'casual' | 'skate' | 'basquete';
+  category: string;
+  gender?: string;
+  style?: string;
   stock: number;
   isNew?: boolean;
   isLastUnits?: boolean;

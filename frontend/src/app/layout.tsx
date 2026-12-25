@@ -6,6 +6,8 @@ import WhatsAppFloat from '@/components/WhatsAppFloat';
 import NewsletterPopup from '@/components/NewsletterPopup';
 import ExitIntentPopup from '@/components/ExitIntentPopup';
 import RecentSalesToast from '@/components/RecentSalesToast';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
   title: 'Asstore Tênis Oficial — Os tênis mais desejados do Brasil',
@@ -25,7 +27,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR">
       <body>
         <CartProvider>
+          <Header />
           {children}
+          <Footer />
           <CartDrawer />
           <WhatsAppFloat />
           <NewsletterPopup />

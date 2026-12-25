@@ -36,7 +36,7 @@ res.status(500).json({ error: err.message });
 
 router.post(
 "/upload",
-express.raw({ type: "application/octet-stream", limit: "15mb" }),
+express.raw({ type: "application/octet-stream", limit: "50mb" }),
 async (req, res) => {
 try {
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

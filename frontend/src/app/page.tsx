@@ -11,10 +11,15 @@ import { useProducts } from '@/lib/useProducts';
 export default function Home() {
   const { products, loading } = useProducts();
 
-  const lancamentos = products.filter((p) => p.category === 'lancamentos');
-  const promocoes = products.filter((p) => p.category === 'promocoes');
-  const masculino = products.filter((p) => p.category === 'masculino');
-  const feminino = products.filter((p) => p.category === 'feminino');
+  const all = Array.isArray(products) ? products : [];
+
+  const lancamentos = all.filter((p: any) => (p.category || '').toLowerCase() === 'lancamentos');
+  const promocoes = all.filter((p: any) => (p.category || '').toLowerCase() === 'promocoes' || p.promo_price);
+  const masculino = all.filter((p: any) => (p.gender || '').toLowerCase() === 'masculino');
+  const feminino = all.filter((p: any) => (p.gender || '').toLowerCase() === 'feminino');
+  const corrida = all.filter((p: any) => (p.category || '').toLowerCase() === 'corrida');
+  const casual = all.filter((p: any) => (p.category || '').toLowerCase() === 'casual');
+  const basquete = all.filter((p: any) => (p.category || '').toLowerCase() === 'basquete');
 
   return (
     <>
@@ -35,7 +40,7 @@ export default function Home() {
                 <span className="text-as-green">Lançamentos</span> da semana
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {lancamentos.map((p) => <ProductCard key={p.id} product={p} />)}
+                {lancamentos.map((p: any) => <ProductCard key={p.id} product={p} />)}
               </div>
             </section>
           )}
@@ -46,7 +51,34 @@ export default function Home() {
                 <span className="text-as-green">Promoções</span> imperdíveis
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {promocoes.map((p) => <ProductCard key={p.id} product={p} />)}
+                {promocoes.map((p: any) => <ProductCard key={p.id} product={p} />)}
+              </div>
+            </section>
+          )}
+
+          {corrida.length > 0 && (
+            <section className="max-w-7xl mx-auto px-4 py-16">
+              <h2 className="text-2xl md:text-3xl font-black mb-6">Corrida</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {corrida.slice(0, 4).map((p: any) => <ProductCard key={p.id} product={p} />)}
+              </div>
+            </section>
+          )}
+
+          {casual.length > 0 && (
+            <section className="max-w-7xl mx-auto px-4 py-16">
+              <h2 className="text-2xl md:text-3xl font-black mb-6">Casual</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {casual.slice(0, 4).map((p: any) => <ProductCard key={p.id} product={p} />)}
+              </div>
+            </section>
+          )}
+
+          {basquete.length > 0 && (
+            <section className="max-w-7xl mx-auto px-4 py-16">
+              <h2 className="text-2xl md:text-3xl font-black mb-6">Basquete</h2>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {basquete.slice(0, 4).map((p: any) => <ProductCard key={p.id} product={p} />)}
               </div>
             </section>
           )}
@@ -55,7 +87,7 @@ export default function Home() {
             <section className="max-w-7xl mx-auto px-4 py-16">
               <h2 className="text-2xl md:text-3xl font-black mb-6">Masculino</h2>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {masculino.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} />)}
+                {masculino.slice(0, 4).map((p: any) => <ProductCard key={p.id} product={p} />)}
               </div>
             </section>
           )}
@@ -64,9 +96,15 @@ export default function Home() {
             <section className="max-w-7xl mx-auto px-4 py-16">
               <h2 className="text-2xl md:text-3xl font-black mb-6">Feminino</h2>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {feminino.map((p) => <ProductCard key={p.id} product={p} />)}
+                {feminino.map((p: any) => <ProductCard key={p.id} product={p} />)}
               </div>
             </section>
+          )}
+
+          {all.length === 0 && (
+            <div className="max-w-7xl mx-auto px-4 py-16 text-center text-as-gray-light">
+              Nenhum produto cadastrado ainda.
+            </div>
           )}
         </>
       )}
